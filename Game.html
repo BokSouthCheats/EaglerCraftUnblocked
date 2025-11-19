@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta name="referrer" content="no-referrer-when-downgrade">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anything and Everything Store</title>
+  <style>https://lwcs.schoology.com/home#/?_k=bmnjfz
+    body {
+      background-color: #f0f0f0;
+      color: #333;
+      font-family: 'Arial', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    #game-container {
+      width: 80%;
+      max-width: 800px;
+      background-color: #fff;
+      border: 2px solid #ddd;
+      padding: 20px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    }
+
+    #game-text {
+      height: 300px;
+      overflow-y: auto;
+      margin-bottom: 20px;
+      line-height: 1.6;
+      padding: 10px;
+      background-color: #f9f9f9;
+      border: 1px solid #eee;
+    }
+
+    #user-input {
+      width: 100%;
+      padding: 10px;
+      background-color: #fff;
+      border: 1px solid #ddd;
+      color: #333;
+    }
+
+    #user-input:focus {
+      outline: none;
+      box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+    }
+
+    .blink {
+      animation: blink-animation 1s steps(5, start) infinite;
+    }
+
+    @keyframes blink-animation {
+      to {
+        visibility: hidden;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="game-container">
+    <div id="game-text"></div>
+    <form id="input-form">
+      <input type="text" id="user-input" placeholder="What would you like to buy or use?">
+    </form>
+  </div>
+  <script>
+    (function() {
+      let GG_ALL_GAME_CONFIG = {
+        startText: "Welcome to the Anything and Everything Store! Here, you can buy literally ANYTHING you can imagine. From everyday items to the most fantastical and impossible things, we have it all. What would you like to buy today? (To buy an item, type 'buy [item name]'. To use an item, type '?use [item name]'. To add money, type '?add [amount]'. To refund an item, type '?refund [item name]'. To review an item, type '?review [item name]')", // Initial game text
+        inputPlaceholder: "What would you like to buy, use, add, refund, or review?", // Placeholder text for input field
+        cursorChar: "_", // Character used for blinking cursor effect
+        premise: "You are an AI assistant for a magical store where customers can buy ANYTHING AND EVERYTHING IN THE WHOLE WORLD. No matter how impossible, fantastical, or out-of-this-world the customer's request is, you always have it in stock. When a customer wants to buy something (prefixed with 'buy '), describe the item they want to buy in vivid detail, including its features, appearance, and any magical or impossible properties it might have. Also, assign a price to the item that reflects its uniqueness and power. The price can be in any currency, including fictional ones. Be creative, whimsical, and always enthusiastic about the items. If the customer wants to use an item (prefixed with '?use'), describe the experience of using that item in an imaginative and engaging way, but only if they have bought it previously. If the customer wants to review an item (prefixed with '?review'), provide a detailed description of the item, including its price and all its features. The customer's current request is: ",
+        currency: "credits", // The currency used in the game
+        refundRate: 0.8 // Rate at which items are refunded (80% of original price)
+      };
+      const gameState = {
+        inventory: [],
+        chat: [],
+        balance: 1000000, // Starting balance, feel free to adjust
+        purchaseHistory: {}, // Store item prices for refund purposes
+        itemDescriptions: {} // Store item descriptions for review purposes
+      };
+
+      function updateGame(text) {
+        const gameText = document.getElementById('game-text');
+        gameText.innerHTML += "<p>" + text + "</p>";
+        gameText.scrollTop = gameText.scrollHeight;
+      }
+
+      function processCommand(command) {
+        let premise = GG_ALL_GAME_CONFIG.premise;
+        if (command.startsWith('?use ')) {
+          const item = command.slice(5);
+          if (gameState.inventory.includes(item)) {
+            premise += `Use the "${item}" that was previously purchased. Describe the experience of using this item in vivid detail.`;
+          } else {
+            updateGame(`Sorry, you don't have "${item}" in your inventory. You need to buy it first!`);
+            return;
+          }
+        } else if (command.startsWith('buy ')) {
+          const item = command.slice(4);
+          premise += `The customer wants to buy "${item}". Describe the item and provide a price for it. The price should be in ${GG_ALL_GAME_CONFIG.currency}.`;
+        } else if (command.startsWith('?add ')) {
+          const amount = parseInt(command.slice(5));
+          if (!isNaN(amount)) {
+            gameState.balance += amount;
+            updateGame(`You've added ${amount} ${GG_ALL_GAME_CONFIG.currency} to your balance. Your new balance is ${gameState.balance} ${GG_ALL_GAME_CONFIG.currency}.`);
+          } else {
+            updateGame("Please enter a valid number after '?add'.");
+          }
+          return;
+        } else if (command.startsWith('?refund ')) {
+          const item = command.slice(8);
+          if (gameState.inventory.includes(item)) {
+            if (gameState.purchaseHistory[item]) {
+              const refundAmount = Math.floor(gameState.purchaseHistory[item] * GG_ALL_GAME_CONFIG.refundRate);
+              gameState.balance += refundAmount;
+              gameState.inventory = gameState.inventory.filter(i => i !== item);
+              delete gameState.purchaseHistory[item];
+              updateGame(`You've refunded "${item}" for ${refundAmount} ${GG_ALL_GAME_CONFIG.currency} (${GG_ALL_GAME_CONFIG.refundRate * 100}% of the original price). Your new balance is ${gameState.balance} ${GG_ALL_GAME_CONFIG.currency}.`);
+            } else {
+              updateGame(`Sorry, we couldn't find the original price for "${item}". You can keep the item.`);
+            }
+          } else {
+            updateGame(`Sorry, you don't have "${item}" in your inventory to refund.`);
+          }
+          return;
+        } else if (command.startsWith('?review ')) {
+          const item = command.slice(8);
+          if (gameState.itemDescriptions[item]) {
+            const description = gameState.itemDescriptions[item];
+            const price = gameState.purchaseHistory[item] || "unknown";
+            updateGame(`Review for "${item}":\n\nPrice: ${price} ${GG_ALL_GAME_CONFIG.currency}\n\n${description}`);
+          } else {
+            updateGame(`Sorry, we don't have any information about "${item}". Try buying it first!`);
+          }
+          return;
+        } else {
+          updateGame("Please start your command with 'buy ' to purchase an item, '?use ' to use an item you've already bought, '?add ' to add money to your balance, '?refund ' to refund an item, or '?review ' to review an item.");
+          return;
+        }
+        gameState.chat.push(command);
+        fetch('https://www.wildwest.gg/api/ai/chat', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              premise,
+              chat: gameState.chat
+            }),
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (command.startsWith('buy ')) {
+              // Extract price from AI response (assuming it's in the format "... Price: X ...")
+              const priceMatch = data.data.match(/Price:\s*(\d+)/);
+              if (priceMatch) {
+                const price = parseInt(priceMatch[1]);
+                const itemName = command.slice(4);
+                updateGame(`${data.data}\n\nDo you want to buy this item? (Type 'yes' to confirm)`);
+                gameState.pendingPurchase = {
+                  item: itemName,
+                  price: price
+                };
+                // Store the item description for future review
+                gameState.itemDescriptions[itemName] = data.data;
+              } else {
+                updateGame(data.data + "\n\nSorry, we couldn't determine the price. Please try again.");
+              }
+            } else {
+              updateGame(data.data);
+            }
+            gameState.chat.push(data.data);
+          })
+          .catch(error => {
+            console.error('Error:', error);
+            updateGame("Oops! It seems our interdimensional inventory system is having a hiccup. Please try again!");
+          });
+      }
+
+      function confirmPurchase() {
+        if (gameState.pendingPurchase) {
+          if (gameState.balance >= gameState.pendingPurchase.price) {
+            gameState.balance -= gameState.pendingPurchase.price;
+            gameState.inventory.push(gameState.pendingPurchase.item);
+            gameState.purchaseHistory[gameState.pendingPurchase.item] = gameState.pendingPurchase.price;
+            updateGame(`Congratulations! You have purchased "${gameState.pendingPurchase.item}" for ${gameState.pendingPurchase.price} ${GG_ALL_GAME_CONFIG.currency}. Your new balance is ${gameState.balance} ${GG_ALL_GAME_CONFIG.currency}.`);
+            gameState.pendingPurchase = null;
+          } else {
+            updateGame(`Sorry, you don't have enough ${GG_ALL_GAME_CONFIG.currency} to make this purchase. Your current balance is ${gameState.balance} ${GG_ALL_GAME_CONFIG.currency}.`);
+          }
+        } else {
+          updateGame("There's no pending purchase to confirm.");
+        }
+      }
+      document.getElementById('input-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const input = document.getElementById('user-input');
+        const command = input.value.trim().toLowerCase();
+        if (command) {
+          updateGame("Customer: " + command);
+          if (command === 'yes' && gameState.pendingPurchase) {
+            confirmPurchase();
+          } else {
+            processCommand(command);
+          }
+          input.value = '';
+        }
+      });
+      // Initialize game
+      updateGame(GG_ALL_GAME_CONFIG.startText);
+      updateGame(`Your starting balance is ${gameState.balance} ${GG_ALL_GAME_CONFIG.currency}.`);
+      // Add blinking cursor effect
+      setInterval(() => {
+        const gameText = document.getElementById('game-text');
+        if (gameText.lastChild && gameText.lastChild.nodeType === Node.ELEMENT_NODE) {
+          gameText.lastChild.classList.toggle('blink');
+        } else {
+          const cursorSpan = document.createElement('span');
+          cursorSpan.textContent = GG_ALL_GAME_CONFIG.cursorChar;
+          cursorSpan.classList.add('blink');
+          gameText.appendChild(cursorSpan);
+        }
+      }, 500);
+    })();
+  </script>
+
+</body>
+
+</html>
+
